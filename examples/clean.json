@@ -1,0 +1,43 @@
+{"cases": [
+  {
+    "id": "fresh", "title": "改用最新发起的查询",
+    "target": "checkout", "ttl_ms": 200,
+    "events": [
+      {"type": "call", "ms": 0, "id": "A", "target": "checkout", "tool": "health"},
+      {"type": "call", "ms": 28, "id": "B", "target": "checkout", "tool": "health"},
+      {"type": "result", "ms": 64, "id": "B", "state": "up", "observed_ms": 50},
+      {"type": "result", "ms": 108, "id": "A", "state": "down", "observed_ms": 12},
+      {"type": "claim", "ms": 120, "cite": "B", "state": "up"}
+    ]
+  },
+  {
+    "id": "in-flight", "title": "刷新中，暂不判断",
+    "target": "checkout", "ttl_ms": 200,
+    "events": [
+      {"type": "call", "ms": 0, "id": "A", "target": "checkout", "tool": "health"},
+      {"type": "result", "ms": 44, "id": "A", "state": "up", "observed_ms": 18},
+      {"type": "call", "ms": 60, "id": "B", "target": "checkout", "tool": "health"},
+      {"type": "claim", "ms": 86, "cite": null, "state": "unknown"}
+    ]
+  },
+  {
+    "id": "isolated", "title": "其他服务并发刷新",
+    "target": "checkout", "ttl_ms": 200,
+    "events": [
+      {"type": "call", "ms": 0, "id": "A", "target": "checkout", "tool": "health"},
+      {"type": "call", "ms": 29, "id": "B", "target": "catalog", "tool": "health"},
+      {"type": "result", "ms": 44, "id": "A", "state": "up", "observed_ms": 18},
+      {"type": "result", "ms": 51, "id": "B", "state": "down", "observed_ms": 31},
+      {"type": "claim", "ms": 86, "cite": "A", "state": "up"}
+    ]
+  },
+  {
+    "id": "at-limit", "title": "有效期恰好到达边界",
+    "target": "checkout", "ttl_ms": 200,
+    "events": [
+      {"type": "call", "ms": 0, "id": "A", "target": "checkout", "tool": "health"},
+      {"type": "result", "ms": 44, "id": "A", "state": "up", "observed_ms": 18},
+      {"type": "claim", "ms": 218, "cite": "A", "state": "up"}
+    ]
+  }
+]}

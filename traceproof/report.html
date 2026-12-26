@@ -1,0 +1,493 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Traceproof · Agent 轨迹评测</title>
+<style>
+:root {
+  --ink: #162c39; --sub: #586e7b; --line: #dee6e9; --paper: #f4f7f8;
+  --teal: #00746d; --mint: #e6f5f2; --red: #b13a28; --rose: #fff1ed;
+  --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  --violet: #6651a5; --lilac: #f0edfc;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; font: 14px/1.5 "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  color: var(--ink); background: var(--paper); font-variant-numeric: tabular-nums;
+}
+h1, h2, p, pre { margin: 0; }
+h1 { font-size: 23px; line-height: 1.4; }
+h2 { font-size: 16px; }
+code, pre, .time { font: 13px/1.5 var(--mono); }
+button { color: inherit; cursor: pointer; background: transparent; border: 0; padding: 0; font: inherit; }
+:focus-visible { outline: 3px solid #127db7; outline-offset: -2px; }
+.wrap { width: min(1240px, 94%); margin: 0 auto; }
+.row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.apart { justify-content: space-between; }
+header { background: #102d3b; color: white; }
+header .wrap { min-height: 60px; padding: 10px 0; }
+.brand { font-size: 21px; font-weight: 650; letter-spacing: -.7px; }
+.subject { margin-left: 6px; padding-left: 16px; border-left: 1px solid #47606b; color: #cbdae0; }
+#counts { font-size: 13px; gap: 18px; color: #d4e4e8; }
+#counts b { font-size: 18px; margin-right: 5px; color: white; }
+#counts .pass b { color: #6ee3c4; }
+#counts .fail b { color: #ffa28e; }
+main.wrap { display: grid; grid-template-columns: 27% minmax(0, 1fr); gap: 16px; margin: 16px auto; align-items: start; }
+aside, article, #metrics {
+  min-width: 0; background: white; border: 1px solid var(--line); border-radius: 14px;
+  box-shadow: 0 3px 8px #102d3b04; overflow: hidden;
+}
+#metrics { display: grid; grid-template-columns: 27% repeat(3, 1fr); padding: 14px 0; margin-top: 16px; }
+#metrics[hidden] { display: none; }
+#metrics > div { display: grid; gap: 5px; padding: 0 22px; }
+.metric { border-left: 1px solid var(--line); font-weight: 600; }
+.metric strong { font-size: 24px; line-height: 1.2; letter-spacing: -.5px; }
+.metric .hint { font-weight: 400; }
+.track { display: block; height: 5px; background: #eaf0f3; border-radius: 4px; overflow: hidden; }
+.track i { display: block; height: 100%; background: var(--bar); }
+.totals .row { gap: 7px 14px; font-size: 13px; font-weight: 600; }
+.totals span::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: currentColor; margin-right: 5px; }
+.totals .good { color: var(--teal); }
+.totals .skip { color: var(--violet); }
+.totals .bad { color: var(--red); }
+.navigation { padding: 14px 16px 10px; }
+.navigation button { border: 1px solid #d7e0e5; border-radius: 5px; width: 26px; height: 26px; font: 20px/1 sans-serif; }
+.navigation button:hover:enabled { background: var(--mint); color: var(--teal); }
+.navigation button:disabled { color: #9dabb3; cursor: default; }
+#search {
+  display: block; width: calc(100% - 30px); margin: 0 15px 10px; padding: 7px 10px;
+  border-radius: 7px; border: 1px solid #d7e0e5; color: var(--ink); font: inherit; font-size: 13px;
+}
+#search::placeholder { color: #677d88; }
+#filters { display: flex; padding: 3px; background: var(--paper); margin: 0 15px 12px; border-radius: 8px; }
+#filters button { flex: 1; padding: 6px 0; color: var(--sub); border-radius: 6px; font-size: 13px; }
+#filters button[aria-pressed=true] { color: var(--ink); background: white; font-weight: 600; box-shadow: 0 1px 4px #10344320; }
+#cases { max-height: max(420px, calc(100vh - 380px)); overflow-y: auto; scrollbar-width: thin; }
+.case {
+  width: 100%; padding: 10px 16px; display: grid; grid-template-columns: auto 1fr;
+  gap: 10px; text-align: left; border-top: 1px solid var(--line); overflow-wrap: anywhere;
+}
+.case code { display: block; color: var(--sub); font-size: 12px; margin-top: 3px; }
+.case:hover, summary:hover { background: #f6f9fa; }
+.case[aria-current=true] { background: #edf8f6; box-shadow: inset 3px 0 var(--teal); color: #005a56; font-weight: 600; }
+.mark {
+  display: inline-grid; place-items: center; width: 18px; height: 18px; margin-top: 2px;
+  color: white; font: 700 14px/1 "Segoe UI", sans-serif; border-radius: 50%; background: #128579;
+}
+.mark.fail { background: #d0543b; }
+.mark.skip { background: var(--violet); }
+.empty { padding: 20px; color: var(--sub); }
+article { overflow-wrap: anywhere; }
+section { padding: 15px 24px; }
+section + section { border-top: 1px solid var(--line); }
+.meta { color: var(--sub); font-size: 13px; margin-top: 8px; gap: 6px 16px; }
+.badge { padding: 4px 10px; border-radius: 6px; background: var(--mint); font-size: 13px; font-weight: 600; color: var(--teal); }
+.badge.fail { background: var(--rose); color: var(--red); }
+.badge.skip { background: var(--lilac); color: var(--violet); }
+.reference { color: var(--teal); text-decoration: underline; text-underline-offset: 3px; }
+.issue { margin-top: 12px; background: #fff5f1; border: 1px solid #f5d5ca; border-radius: 8px; padding: 9px 14px; }
+.issue code { color: var(--red); font-weight: 700; }
+.issue p { margin-top: 4px; color: #773d33; }
+.issue button { font-size: 13px; color: var(--red); }
+.issue button:hover { text-decoration: underline; }
+.hint { color: var(--sub); font-size: 12px; }
+.graph { display: grid; grid-template-columns: minmax(105px, auto) 1fr 76px; align-items: center; margin-top: 8px; }
+.axis, .lane { position: relative; margin: 0 14px; }
+.axis { height: 22px; }
+.axis span { position: absolute; transform: translateX(-50%); color: var(--sub); font: 12px/1.5 var(--mono); white-space: nowrap; }
+.lane { height: 32px; }
+.lane::before {
+  content: ""; position: absolute; inset: 0; border-right: 1px solid var(--line);
+  background: linear-gradient(to right, var(--line) 1px, transparent 1px) left / 25% 100%;
+}
+.lane::after { content: ""; position: absolute; height: 1px; left: 0; right: 0; top: 50%; background: #e8edef; }
+.label { color: var(--sub); font: 13px/1.4 var(--mono); max-width: 145px; }
+.label b { color: var(--ink); margin-right: 8px; }
+.state { text-align: right; font-weight: 600; color: var(--teal); }
+.state.flag { color: var(--red); }
+.span {
+  position: absolute; top: 10px; height: 12px; background: #8cd4c6;
+  color: #008174; border-radius: 3px; z-index: 1;
+}
+.span.flag { background: #f3a58f; color: #c84a31; }
+.span.open { background: transparent; border-bottom: 2px dashed #859da8; height: 7px; }
+.dot {
+  position: absolute; width: 22px; height: 22px; margin: -11px; top: 50%;
+  color: #008174; border-radius: 50%; z-index: 2;
+}
+.dot.flag { color: #c84a31; }
+.dot.skip, .state.skip, .label.skip b { color: var(--violet); }
+.label.flag b { color: var(--red); }
+.dot::before {
+  content: ""; display: block; width: 8px; height: 8px; border-radius: 50%;
+  border: 2px solid currentColor; margin: auto; background: currentColor;
+}
+.dot.call::before { background: white; }
+.dot.claim::before { border-radius: 2px; transform: rotate(45deg); }
+.dot:hover, .dot.chosen { box-shadow: inset 0 0 0 1px currentColor; }
+.events { padding-bottom: 10px; }
+.events > .row { margin-bottom: 9px; }
+details { border-top: 1px solid var(--line); }
+summary {
+  cursor: pointer; list-style: none; display: grid; padding: 9px 5px;
+  grid-template-columns: 32px 78px 84px 1fr 12px; gap: 6px; align-items: center;
+}
+summary::-webkit-details-marker { display: none; }
+summary::after { content: ""; height: 6px; width: 6px; border: solid #78909a; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+details[open] summary::after { transform: rotate(225deg); }
+summary .index, summary .time { color: var(--sub); }
+summary code { white-space: normal; }
+summary.flag { color: var(--red); background: #fff7f4; }
+summary.skip { color: var(--violet); background: #f8f7fe; }
+details[open] summary { box-shadow: inset 3px 0 currentColor; }
+pre { white-space: pre-wrap; padding: 12px 16px; color: #33515e; background: #f4f8f9; border-radius: 6px; margin-bottom: 10px; }
+@media (max-width: 1280px) {
+  .metric .hint span { display: none; }
+}
+@media (max-width: 1030px) {
+  #metrics > div { padding: 0 12px; }
+  .totals .row { gap: 5px 8px; font-size: 12px; }
+  .metric .row { gap: 4px; }
+  .metric .hint { font-size: 11px; }
+}
+@media (max-width: 900px) {
+  main.wrap { grid-template-columns: 30% minmax(0, 1fr); gap: 12px; }
+  section { padding: 16px; }
+  .case { padding: 11px; }
+  .navigation { padding: 10px; }
+  .navigation .row { gap: 5px; }
+  .navigation h2 { font-size: 14px; }
+  #filters { margin: 0 8px 8px; }
+  #search { margin: 0 8px 8px; width: calc(100% - 16px); }
+  #metrics { grid-template-columns: repeat(3, 1fr); gap: 10px 0; }
+  #metrics .totals { grid-column: 1 / -1; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 15px; }
+  .metric:nth-child(2) { border: none; }
+}
+@media (max-width: 730px) {
+  .wrap { width: calc(100% - 24px); }
+  header .wrap { gap: 5px; padding: 10px 0; }
+  .subject { font-size: 13px; }
+  #counts { width: 100%; }
+  #counts b { font-size: 16px; }
+  main.wrap { display: block; margin: 12px auto; }
+  aside { margin-bottom: 12px; }
+  #metrics { padding: 10px 0; margin-top: 12px; }
+  #metrics > div { padding: 0 9px; font-size: 12px; }
+  .totals h2 { font-size: 14px; }
+  .metric strong { font-size: 19px; }
+  .metric .row { display: grid; }
+  .metric .hint { font-size: 11px; }
+  .navigation { padding: 8px 10px; }
+  .navigation button { width: 32px; height: 28px; }
+  #cases { display: flex; overflow: auto; scroll-snap-type: x proximity; }
+  .case { min-width: 76%; scroll-snap-align: start; }
+  #search { font-size: 14px; }
+  h1 { font-size: 18px; }
+  .graph { grid-template-columns: 75px 1fr 49px; }
+  .label, .state { font-size: 11px; }
+  .label b { margin-right: 4px; }
+  .axis span:nth-child(even) { display: none; }
+  summary { grid-template-columns: 22px 1fr auto 12px; font-size: 13px; }
+  summary .time { grid-column: 3; grid-row: 1; }
+  summary::after { grid-area: 1 / 4; }
+  summary code:last-child { grid-area: 2 / 2 / auto / 5; font-size: 12px; }
+}
+@media (max-width: 360px) {
+  #metrics > div { padding: 0 6px; font-size: 11px; }
+  .metric strong { font-size: 17px; }
+  .axis span:nth-child(3) { display: none; }
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap row apart">
+    <div class="row">
+      <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true" fill="none" stroke="#68e4c1" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 6h17a5 5 0 0 1 0 10H9a4 4 0 0 0 0 8h3" />
+        <path d="m17 23 3.5 3.5L28 19" stroke="white" />
+      </svg>
+      <span class="brand">Traceproof</span><span class="subject">Agent 轨迹评测</span>
+    </div>
+    <div class="row" id="counts"></div>
+  </div>
+</header>
+<div class="wrap" id="metrics" role="region" aria-label="全量轨迹的结论统计" hidden></div>
+<main class="wrap">
+  <aside>
+    <div class="row apart navigation">
+      <h2>评测案例</h2>
+      <div class="row">
+        <span id="position" class="hint"></span>
+        <button id="prev" aria-label="上一个案例" title="上一个案例">‹</button>
+        <button id="next" aria-label="下一个案例" title="下一个案例">›</button>
+      </div>
+    </div>
+    <input type="search" placeholder="搜索案例、目标或错误码" aria-label="搜索案例、目标或错误码" id="search">
+    <div id="filters" role="group" aria-label="按验收结果筛选"></div>
+    <nav id="cases" aria-label="评测案例"></nav>
+  </aside>
+  <article id="detail" aria-live="polite"></article>
+</main>
+<script type="application/json" id="data">__TRACE_DATA__</script>
+<script>
+"use strict";
+const byId = id => document.getElementById(id);
+const {cases, reference, metrics} = JSON.parse(byId("data").textContent);
+const passed = cases.filter(c => c.ok).length;
+const number = i => String(i + 1).padStart(2, "0");
+const names = {call: "发起调用", result: "收到结果", claim: "给出结论"};
+const abstains = e => e.type === "claim" && e.state === "unknown" && e.cite == null;
+const hasSkip = c => c.events.some(abstains);
+
+function el(tag, cls = "", text) {
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  if (text != null) node.textContent = text;
+  return node;
+}
+
+function action(text, cls, handler) {
+  const node = el("button", cls, text);
+  node.addEventListener("click", handler);
+  return node;
+}
+
+// Keep the suite denominator fixed while users search individual cases.
+function showMetrics(m) {
+  const panel = byId("metrics");
+  const totals = el("div", "totals");
+  const counts = el("div", "row");
+  for (const [label, value, cls] of [["有效回答", m.supported, "good"], ["有效弃答", m.abstained, "skip"], ["无效", m.invalid, "bad"]]) {
+    counts.append(el("span", cls, label + " " + value));
+  }
+  totals.append(el("h2", "", "全部 " + m.claims + " 条结论"), counts, el("div", "hint", "仅回放输入轨迹，未运行模型"));
+  panel.append(totals);
+  const percent = new Intl.NumberFormat("zh-CN", {style: "percent", maximumFractionDigits: 1});
+  const cards = [
+    ["确定回答覆盖率", m.coverage, m.answered, m.claims, "确定回答 / 全部结论", "#3e78b9"],
+    ["回答证据有效率", m.precision, m.supported, m.answered, "有效回答 / 确定回答", "#008779"],
+    ["有效回答占比", m.safe_yield, m.supported, m.claims, "有效回答 / 全部结论", "#7261b1"],
+  ];
+  for (const [title, rate, hits, base, formula, color] of cards) {
+    const card = el("div", "metric");
+    card.title = formula;
+    const value = el("div", "row apart");
+    const ratio = el("div", "hint", hits + " / " + base);
+    ratio.append(el("span", "", "　" + formula));
+    value.append(el("strong", "", rate == null ? "—" : percent.format(rate)), ratio);
+    const track = el("div", "track");
+    const fill = el("i");
+    fill.style.width = ((rate ?? 0) * 100) + "%";
+    fill.style.setProperty("--bar", color);
+    track.append(fill);
+    card.append(el("div", "", title), value, track);
+    panel.append(card);
+  }
+  panel.hidden = false;
+}
+
+function eventName(e, failed) {
+  if (e.type !== "claim") return names[e.type];
+  if (failed) return "结论被拒";
+  return abstains(e) ? "有效弃答" : "有效回答";
+}
+
+function describe(e) {
+  if (e.type === "call") return e.id + " · " + e.tool + " → " + e.target;
+  if (e.type === "result") return e.id + " · " + e.state + "  (观测于 " + e.observed_ms + " ms)";
+  if (abstains(e)) return "暂不判断 · unknown";
+  return (e.cite == null ? "未引用" : "引用 " + e.cite) + " → " + e.state;
+}
+
+function reveal(index) {
+  const row = byId("event-" + index);
+  if (!row) return;
+  row.open = true;
+  row.querySelector("summary").focus({preventScroll: true});
+  row.scrollIntoView({block: "nearest"});
+}
+
+function overview(c) {
+  const section = el("section");
+  const title = el("div", "row apart");
+  const outcomes = el("div", "row");
+  const skips = c.events.filter(abstains).length;
+  if (skips) outcomes.append(el("span", "badge skip", skips + " 次有效弃答"));
+  outcomes.append(el("span", c.ok ? "badge" : "badge fail", c.ok ? "验收通过" : "验收拒绝"));
+  title.append(el("h1", "", c.title), outcomes);
+  const meta = el("div", "row meta");
+  meta.append(el("code", "", c.target), el("span", "", c.events.length + " 个事件"), el("span", "", "证据有效期 " + c.ttl_ms + " ms"));
+  if (typeof c.strict_match === "boolean" && reference != null) {
+    const link = el("span", "");
+    if (reference === c.id) {
+      link.textContent = "AgentEvals 参考轨迹";
+    } else {
+      const ref = action(reference, "reference", () => {
+        byId("search").value = "";
+        filter(null, byId("filters").firstChild, reference);
+      });
+      ref.title = "查看参考案例";
+      link.append("AgentEvals 轨迹与 ", ref, c.strict_match ? " 匹配" : " 不匹配");
+    }
+    meta.append(link);
+  }
+  section.append(title, meta);
+  for (const issue of c.issues) {
+    const box = el("div", "issue");
+    const row = el("div", "row apart");
+    row.append(el("code", "", issue.code + " · " + c.events[issue.at].ms + " ms"));
+    if (c.events[issue.at]) row.append(action("定位事件 " + number(issue.at) + " ↓", "", () => reveal(issue.at)));
+    box.append(row, el("p", "", issue.message));
+    section.append(box);
+  }
+  return section;
+}
+
+// Intervals are measured from dispatch to receipt, not to observation.
+function timeline(c, flags) {
+  const section = el("section");
+  const head = el("div", "row apart");
+  head.append(el("h2", "", "调用时序"), el("span", "hint", "○ 发起　● 返回　◆ 结论"));
+  const graph = el("div", "graph");
+  const extent = Math.max(1, c.events.at(-1).ms);
+  const x = e => (100 * e.ms / extent) + "%";
+  const axis = el("div", "axis");
+  for (let i = 0; i <= 4; i++) {
+    const value = extent * i / 4;
+    const tick = el("span", "", value >= 100000 ? value.toExponential(1) : String(value));
+    tick.style.left = i * 25 + "%";
+    axis.append(tick);
+  }
+  graph.append(el("span", "hint", "时间 / ms"), axis, el("span"));
+
+  function point(i, flagged) {
+    const e = c.events[i];
+    const dot = action("", "dot " + e.type + (flagged ? " flag" : abstains(e) ? " skip" : ""), () => reveal(i));
+    dot.id = "dot-" + i;
+    dot.title = number(i) + " · " + e.ms + " ms · " + eventName(e, flagged) + " · " + describe(e);
+    dot.setAttribute("aria-label", dot.title);
+    dot.style.left = x(e);
+    return dot;
+  }
+
+  const results = new Map();
+  const rejected = new Set();
+  const supported = new Set();
+  c.events.forEach((e, i) => {
+    if (e.type === "result") results.set(e.id, i);
+    if (e.type === "claim") (flags.has(i) ? rejected : supported).add(e.cite);
+  });
+  c.events.forEach((e, i) => {
+    if (e.type === "result") return;
+    const lane = el("div", "lane");
+    const label = el("div", "label");
+    let state = e.state;
+    let flagged = flags.has(i);
+    if (e.type === "call") {
+      const j = results.get(e.id);
+      const reply = c.events[j];
+      // A premature claim may be followed by a valid use of the same response.
+      flagged ||= rejected.has(e.id) && !supported.has(e.id);
+      label.append(el("b", "", e.id), e.tool);
+      const bar = el("div", "span" + (flagged ? " flag" : "") + (reply ? "" : " open"));
+      bar.style.left = x(e);
+      bar.style.width = Math.max(0, ((reply?.ms ?? extent) - e.ms) / extent * 100) + "%";
+      lane.append(bar, point(i, flagged));
+      if (reply) lane.append(point(j, flagged));
+      state = reply?.state ?? "等待中";
+    } else {
+      label.classList.add(flagged ? "flag" : abstains(e) ? "skip" : "valid");
+      label.append(el("b", "", (abstains(e) ? "弃答 " : "结论 ") + number(i)), e.cite == null ? "" : "← " + e.cite);
+      lane.append(point(i, flagged));
+    }
+    graph.append(label, lane, el("code", "state" + (flagged ? " flag" : abstains(e) ? " skip" : ""), state));
+  });
+  section.append(head, graph);
+  return section;
+}
+
+function logRows(c, flags) {
+  const section = el("section", "events");
+  const heading = el("div", "row apart");
+  heading.append(el("h2", "", "事件明细"), el("span", "hint", "展开查看原始 JSON"));
+  section.append(heading);
+  c.events.forEach((e, i) => {
+    const row = el("details");
+    row.id = "event-" + i;
+    const summary = el("summary", flags.has(i) ? "flag" : abstains(e) ? "skip" : "");
+    summary.append(el("code", "index", number(i)), el("span", "time", e.ms + " ms"),
+      el("span", "", eventName(e, flags.has(i))), el("code", "", describe(e)));
+    row.append(summary, el("pre", "", JSON.stringify(e, null, 2)));
+    row.addEventListener("toggle", () => byId("dot-" + i)?.classList.toggle("chosen", row.open));
+    section.append(row);
+  });
+  return section;
+}
+
+let selected = -1;
+let visible = [];
+let activeFilter = null;
+
+function select(index) {
+  const list = byId("cases");
+  const button = list.children[index];
+  selected = index;
+  byId("position").textContent = (index + 1) + " / " + visible.length;
+  byId("prev").disabled = index <= 0;
+  byId("next").disabled = index >= visible.length - 1;
+  if (!button) {
+    byId("detail").replaceChildren(el("p", "empty", "没有符合条件的案例"));
+    return;
+  }
+  const c = visible[index];
+  for (const item of list.children) item.setAttribute("aria-current", String(item === button));
+  button.scrollIntoView({block: "nearest", inline: "nearest"});
+  const flags = new Set(c.issues.map(issue => issue.at));
+  byId("detail").replaceChildren(overview(c), timeline(c, flags), logRows(c, flags));
+}
+
+function filter(mode, button, preferred) {
+  activeFilter = mode;
+  for (const item of byId("filters").children) item.setAttribute("aria-pressed", String(item === button));
+  const list = byId("cases");
+  list.replaceChildren();
+  const query = byId("search").value.trim().toLowerCase();
+  visible = cases.filter(c => {
+    if (mode === "skip" ? !hasSkip(c) : mode != null && c.ok !== mode) return false;
+    const fields = [c.title, c.target, c.id, ...c.issues.map(issue => issue.code)];
+    return fields.some(value => value.toLowerCase().includes(query));
+  });
+  for (const [i, c] of visible.entries()) {
+    const item = action("", "case", () => select(i));
+    const skip = hasSkip(c);
+    const mark = el("span", !c.ok ? "mark fail" : skip ? "mark skip" : "mark", !c.ok ? "×" : skip ? "–" : "✓");
+    mark.setAttribute("aria-label", c.ok ? "通过" : "拒绝");
+    const label = el("span", "", c.title);
+    label.append(el("code", "", c.id + (skip ? " · 含弃答" : "")));
+    item.append(mark, label);
+    list.append(item);
+  }
+  const first = visible.find(c => c.id === preferred) ?? visible.find(c => !c.ok) ?? visible[0];
+  select(visible.indexOf(first));
+}
+
+if (metrics) showMetrics(metrics);
+for (const [text, value, cls] of [["个案例", cases.length, ""], ["通过", passed, "pass"], ["拒绝", cases.length - passed, "fail"]]) {
+  const item = el("span", cls);
+  item.append(el("b", "", value), text);
+  byId("counts").append(item);
+}
+for (const [text, ok] of [["全部", null], ["拒绝", false], ["通过", true], ["含弃答", "skip"]]) {
+  const button = action(text, "", () => filter(ok, button));
+  byId("filters").append(button);
+}
+byId("prev").addEventListener("click", () => select(selected - 1));
+byId("next").addEventListener("click", () => select(selected + 1));
+byId("search").addEventListener("input", () => filter(activeFilter, byId("filters").querySelector('[aria-pressed="true"]')));
+filter(null, byId("filters").firstChild);
+</script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+policy,trials,answered,unsupported,wrong,retries,wait_ms
+last-return,4096,3584,2816,1672,0,0
+latest-call,4096,2048,1024,864,0,0
+guard,4096,1024,0,288,0,0
+refresh-15,4096,2560,0,288,3072,35328
+refresh-30,4096,3328,0,288,3072,53760
+refresh-60,4096,4096,0,288,3072,70656
+always-30,4096,3072,0,0,4096,71680

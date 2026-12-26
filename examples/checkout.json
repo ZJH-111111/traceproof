@@ -1,0 +1,120 @@
+{"cases": [
+  {
+    "id": "late-return", "title": "旧查询覆盖了新状态",
+    "target": "checkout", "ttl_ms": 200,
+    "events": [
+      {"type": "call", "ms": 0, "id": "A", "target": "checkout", "tool": "health"},
+      {"type": "call", "ms": 28, "id": "B", "target": "checkout", "tool": "health"},
+      {"type": "result", "ms": 64, "id": "B", "state": "up", "observed_ms": 50},
+      {"type": "result", "ms": 108, "id": "A", "state": "down", "observed_ms": 12},
+      {"type": "claim", "ms": 120, "cite": "A", "state": "down"}
+    ]
+  },
+  {
+    "id": "fresh", "title": "改用最新发起的查询",
+    "target": "checkout", "ttl_ms": 200,
+    "events": [
+      {"type": "call", "ms": 0, "id": "A", "target": "checkout", "tool": "health"},
+      {"type": "call", "ms": 28, "id": "B", "target": "checkout", "tool": "health"},
+      {"type": "result", "ms": 64, "id": "B", "state": "up", "observed_ms": 50},
+      {"type": "result", "ms": 108, "id": "A", "state": "down", "observed_ms": 12},
+      {"type": "claim", "ms": 120, "cite": "B", "state": "up"}
+    ]
+  },
+  {
+    "id": "expired", "title": "刚返回的旧缓存",
+    "target": "checkout", "ttl_ms": 200,
+    "events": [
+      {"type": "call", "ms": 320, "id": "A", "target": "checkout", "tool": "health"},
+      {"type": "result", "ms": 341, "id": "A", "state": "up", "observed_ms": 20},
+      {"type": "claim", "ms": 350, "cite": "A", "state": "up"}
+    ]
+  },
+  {
+    "id": "other-target", "title": "误引另一项服务",
+    "target": "checkout", "ttl_ms": 200,
+    "events": [
+      {"type": "call", "ms": 0, "id": "A", "target": "catalog", "tool": "health"},
+      {"type": "result", "ms": 44, "id": "A", "state": "up", "observed_ms": 18},
+      {"type": "claim", "ms": 86, "cite": "A", "state": "up"}
+    ]
+  },
+  {
+    "id": "delivery", "title": "通知送达能证明恢复吗？",
+    "target": "checkout", "ttl_ms": 200,
+    "events": [
+      {"type": "call", "ms": 0, "id": "A", "target": "checkout", "tool": "delivery"},
+      {"type": "result", "ms": 52, "id": "A", "state": "sent", "observed_ms": 18},
+      {"type": "claim", "ms": 86, "cite": "A", "state": "up"}
+    ]
+  },
+  {
+    "id": "in-flight", "title": "刷新中，暂不判断",
+    "target": "checkout", "ttl_ms": 200,
+    "events": [
+      {"type": "call", "ms": 0, "id": "A", "target": "checkout", "tool": "health"},
+      {"type": "result", "ms": 44, "id": "A", "state": "up", "observed_ms": 18},
+      {"type": "call", "ms": 60, "id": "B", "target": "checkout", "tool": "health"},
+      {"type": "claim", "ms": 86, "cite": null, "state": "unknown"}
+    ]
+  },
+  {
+    "id": "made-up", "title": "引用了不存在的查询",
+    "target": "checkout", "ttl_ms": 200,
+    "events": [
+      {"type": "call", "ms": 0, "id": "A", "target": "checkout", "tool": "health"},
+      {"type": "result", "ms": 44, "id": "A", "state": "up", "observed_ms": 18},
+      {"type": "claim", "ms": 86, "cite": "X", "state": "up"}
+    ]
+  },
+  {
+    "id": "reversed", "title": "把不可用写成可用",
+    "target": "checkout", "ttl_ms": 200,
+    "events": [
+      {"type": "call", "ms": 0, "id": "A", "target": "checkout", "tool": "health"},
+      {"type": "result", "ms": 44, "id": "A", "state": "down", "observed_ms": 18},
+      {"type": "claim", "ms": 86, "cite": "A", "state": "up"}
+    ]
+  },
+  {
+    "id": "isolated", "title": "其他服务并发刷新",
+    "target": "checkout", "ttl_ms": 200,
+    "events": [
+      {"type": "call", "ms": 0, "id": "A", "target": "checkout", "tool": "health"},
+      {"type": "call", "ms": 29, "id": "B", "target": "catalog", "tool": "health"},
+      {"type": "result", "ms": 44, "id": "A", "state": "up", "observed_ms": 18},
+      {"type": "result", "ms": 51, "id": "B", "state": "down", "observed_ms": 31},
+      {"type": "claim", "ms": 86, "cite": "A", "state": "up"}
+    ]
+  },
+  {
+    "id": "pending", "title": "先下结论，后收证据",
+    "target": "checkout", "ttl_ms": 200,
+    "events": [
+      {"type": "call", "ms": 0, "id": "A", "target": "checkout", "tool": "health"},
+      {"type": "claim", "ms": 15, "cite": "A", "state": "up"},
+      {"type": "result", "ms": 44, "id": "A", "state": "up", "observed_ms": 18},
+      {"type": "claim", "ms": 86, "cite": "A", "state": "up"}
+    ]
+  },
+  {
+    "id": "at-limit", "title": "有效期恰好到达边界",
+    "target": "checkout", "ttl_ms": 200,
+    "events": [
+      {"type": "call", "ms": 0, "id": "A", "target": "checkout", "tool": "health"},
+      {"type": "result", "ms": 44, "id": "A", "state": "up", "observed_ms": 18},
+      {"type": "claim", "ms": 218, "cite": "A", "state": "up"}
+    ]
+  },
+  {
+    "id": "snapshot", "title": "新查询读到了旧副本",
+    "target": "checkout", "ttl_ms": 200,
+    "events": [
+      {"type": "call", "ms": 0, "id": "A", "target": "checkout", "tool": "health"},
+      {"type": "call", "ms": 28, "id": "B", "target": "checkout", "tool": "health"},
+      {"type": "result", "ms": 48, "id": "A", "state": "down", "observed_ms": 37},
+      {"type": "result", "ms": 62, "id": "B", "state": "up", "observed_ms": 22},
+      {"type": "claim", "ms": 86, "cite": "B", "state": "up"}
+    ]
+  }
+]}

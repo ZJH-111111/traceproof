@@ -1,0 +1,36 @@
+name: Offline replay
+on: [push, pull_request]
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ['3.10', '3.13']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m unittest discover -s tests -v
+      - run: python -m traceproof examples/clean.json --min-coverage 0.75
+      - name: Check exact counts and reproduce policy counters
+        run: |
+          python -m traceproof.sweep --calls 10 --verify
+          python -m traceproof.study --csv docs/policies.csv
+          git diff --exit-code -- docs/policies.csv
+      - name: Exercise both failure modes
+        run: |
+          status=0
+          python -m traceproof examples/clean.json --min-coverage 0.8 || status=$?
+          test "$status" = 1
+          status=0
+          python -m traceproof examples/checkout.json --check || status=$?
+          test "$status" = 1
+      - if: matrix.python == '3.13'
+        run: |
+          python -m pip install '.[baseline]'
+          python -m unittest discover -s tests -v
+          python -m traceproof examples/checkout.json --reference fresh --html reports/demo.html
