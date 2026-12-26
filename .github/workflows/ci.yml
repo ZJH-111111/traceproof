@@ -16,6 +16,17 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: python -m unittest discover -s tests -v
       - run: python -m traceproof examples/clean.json --min-coverage 0.75
+      - name: Distinguish repeated claims from solved tasks
+        run: |
+          python -m traceproof examples/repeated.json --min-coverage 0.75
+          rc=0
+          python -m traceproof examples/repeated.json --min-case-coverage 0.75 || rc=$?
+          test "$rc" = 1
+          python -m traceproof examples/clean.json --min-case-coverage 0.75
+      - name: Reproduce simulated approval and readback records
+        run: |
+          python -m traceproof.approval_demo --json docs/approval.json
+          git diff --exit-code -- docs/approval.json
       - name: Check exact counts and reproduce policy counters
         run: |
           python -m traceproof.sweep --calls 10 --verify

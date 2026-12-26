@@ -56,6 +56,13 @@ def main(argv: list[str] | None = None) -> int:
         metavar="RATIO",
         help="require this share of definite claims (0..1), implies --check",
     )
+    parser.add_argument(
+        "--min-case-coverage",
+        type=threshold,
+        metavar="RATIO",
+        help="require this share of cases with no rejection and a definite final answer "
+        "(0..1), implies --check",
+    )
     args = parser.parse_args(argv)
     try:
         paths = [p.resolve() for p in (args.input, args.json, args.html) if p]
@@ -79,9 +86,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"traceproof: {exc}", file=sys.stderr)
         return 2
 
-    rejected = 0
     for case in report["cases"]:
-        rejected += not case["ok"]
         status = "PASS" if case["ok"] else "FAIL"
         if case["ok"] and case["events"][-1]["state"] == "unknown":
             status = "ABSTAIN"
@@ -90,23 +95,32 @@ def main(argv: list[str] | None = None) -> int:
             baseline = f" strict={case['strict_match']}"
         reasons = ", ".join(f"{i['code']}@{i['at']}" for i in case["issues"])
         print(f"{status} {case['id']}{baseline} {reasons}".rstrip())
-    print(f"{len(report['cases'])} cases, {rejected} rejected")
+    tasks = report["case_metrics"]
+    print(
+        f"{tasks['total']} cases, {tasks['rejected']} rejected | "
+        f"case coverage={tasks['coverage']:.2%} "
+        f"solved={tasks['solved']} abstained={tasks['abstained']}"
+    )
     m = report["metrics"]
     precision = f"{m['precision']:.2%}" if m["precision"] is not None else "n/a"
     print(
         f"{m['claims']} claims | coverage={m['coverage']:.2%} "
         f"supported/answered={precision} supported/all={m['safe_yield']:.2%}"
     )
-    if args.min_coverage is not None:
-        num, den = args.min_coverage.as_integer_ratio()
-        if m["answered"] * den < m["claims"] * num:
-            print(
-                f"coverage below {args.min_coverage}: {m['answered']}/{m['claims']}",
-                file=sys.stderr,
-            )
-            return 1
-        return int(rejected > 0)
-    return int(args.check and rejected > 0)
+    check = args.check or args.min_coverage is not None or args.min_case_coverage is not None
+    failed = check and tasks["rejected"] > 0
+    for label, minimum, hits, total in (
+        ("claim coverage", args.min_coverage, m["answered"], m["claims"]),
+        ("case coverage", args.min_case_coverage, tasks["solved"], tasks["total"]),
+    ):
+        if minimum is None:
+            continue
+        # Do not gate on a rounded display percentage.
+        num, den = minimum.as_integer_ratio()
+        if hits * den < total * num:
+            print(f"{label} below {minimum}: {hits}/{total}", file=sys.stderr)
+            failed = True
+    return int(failed)
 
 
 if __name__ == "__main__":

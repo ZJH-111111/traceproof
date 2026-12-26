@@ -34,6 +34,7 @@ header .wrap { min-height: 60px; padding: 10px 0; }
 #counts b { font-size: 18px; margin-right: 5px; color: white; }
 #counts .pass b { color: #6ee3c4; }
 #counts .fail b { color: #ffa28e; }
+#counts .skip b { color: #cebfff; }
 main.wrap { display: grid; grid-template-columns: 27% minmax(0, 1fr); gap: 16px; margin: 16px auto; align-items: start; }
 aside, article, #metrics {
   min-width: 0; background: white; border: 1px solid var(--line); border-radius: 14px;
@@ -42,12 +43,17 @@ aside, article, #metrics {
 #metrics { display: grid; grid-template-columns: 27% repeat(3, 1fr); padding: 14px 0; margin-top: 16px; }
 #metrics[hidden] { display: none; }
 #metrics > div { display: grid; gap: 5px; padding: 0 22px; }
-.metric { border-left: 1px solid var(--line); font-weight: 600; }
+.metric { font-weight: 600; }
+.metric + .metric { border-left: 1px solid var(--line); }
+.metric:first-child strong { color: var(--teal); }
 .metric strong { font-size: 24px; line-height: 1.2; letter-spacing: -.5px; }
 .metric .hint { font-weight: 400; }
 .track { display: block; height: 5px; background: #eaf0f3; border-radius: 4px; overflow: hidden; }
 .track i { display: block; height: 100%; background: var(--bar); }
+#metrics .totals { grid-column: 1 / -1; display: flex; align-items: center; gap: 7px 15px; flex-wrap: wrap; margin-top: 12px; }
+.totals h2 { font-size: 13px; }
 .totals .row { gap: 7px 14px; font-size: 13px; font-weight: 600; }
+.totals .hint { margin-left: auto; }
 .totals span::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: currentColor; margin-right: 5px; }
 .totals .good { color: var(--teal); }
 .totals .skip { color: var(--violet); }
@@ -161,23 +167,24 @@ pre { white-space: pre-wrap; padding: 12px 16px; color: #33515e; background: #f4
   .navigation h2 { font-size: 14px; }
   #filters { margin: 0 8px 8px; }
   #search { margin: 0 8px 8px; width: calc(100% - 16px); }
-  #metrics { grid-template-columns: repeat(3, 1fr); gap: 10px 0; }
-  #metrics .totals { grid-column: 1 / -1; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 15px; }
-  .metric:nth-child(2) { border: none; }
+  #metrics { grid-template-columns: repeat(4, 1fr); }
+  #metrics .totals { gap: 4px 12px; }
 }
 @media (max-width: 730px) {
   .wrap { width: calc(100% - 24px); }
   header .wrap { gap: 5px; padding: 10px 0; }
   .subject { font-size: 13px; }
-  #counts { width: 100%; }
+  #counts { width: 100%; gap: 12px; }
   #counts b { font-size: 16px; }
   main.wrap { display: block; margin: 12px auto; }
   aside { margin-bottom: 12px; }
-  #metrics { padding: 10px 0; margin-top: 12px; }
+  #metrics { grid-template-columns: repeat(2, 1fr); row-gap: 9px; padding: 10px 0; margin-top: 12px; }
+  .metric:nth-child(3) { border: none; }
+  #metrics .totals { margin: 0; }
+  .totals .hint { margin: 0; }
   #metrics > div { padding: 0 9px; font-size: 12px; }
-  .totals h2 { font-size: 14px; }
+  .totals h2 { font-size: 12px; }
   .metric strong { font-size: 19px; }
-  .metric .row { display: grid; }
   .metric .hint { font-size: 11px; }
   .navigation { padding: 8px 10px; }
   .navigation button { width: 32px; height: 28px; }
@@ -214,11 +221,11 @@ pre { white-space: pre-wrap; padding: 12px 16px; color: #33515e; background: #f4
     <div class="row" id="counts"></div>
   </div>
 </header>
-<div class="wrap" id="metrics" role="region" aria-label="全量轨迹的结论统计" hidden></div>
+<div class="wrap" id="metrics" role="region" aria-label="全部任务与逐条结论的统计" hidden></div>
 <main class="wrap">
   <aside>
     <div class="row apart navigation">
-      <h2>评测案例</h2>
+      <h2>评测任务</h2>
       <div class="row">
         <span id="position" class="hint"></span>
         <button id="prev" aria-label="上一个案例" title="上一个案例">‹</button>
@@ -235,12 +242,22 @@ pre { white-space: pre-wrap; padding: 12px 16px; color: #33515e; background: #f4
 <script>
 "use strict";
 const byId = id => document.getElementById(id);
-const {cases, reference, metrics} = JSON.parse(byId("data").textContent);
-const passed = cases.filter(c => c.ok).length;
+const {cases, reference, metrics, case_metrics} = JSON.parse(byId("data").textContent);
 const number = i => String(i + 1).padStart(2, "0");
 const names = {call: "发起调用", result: "收到结果", claim: "给出结论"};
 const abstains = e => e.type === "claim" && e.state === "unknown" && e.cite == null;
 const hasSkip = c => c.events.some(abstains);
+const outcome = c => !c.ok ? "fail" : abstains(c.events.at(-1)) ? "skip" : "pass";
+const labels = {pass: "任务完成", skip: "最终弃答", fail: "任务拒绝"};
+
+// Older JSON reports only carried per-claim metrics.
+function summarizeCases() {
+  const solved = cases.filter(c => outcome(c) === "pass").length;
+  const abstained = cases.filter(c => outcome(c) === "skip").length;
+  const total = cases.length;
+  return {total, solved, abstained, rejected: total - solved - abstained, coverage: solved / total};
+}
+const tasks = case_metrics ?? summarizeCases();
 
 function el(tag, cls = "", text) {
   const node = document.createElement(tag);
@@ -263,12 +280,13 @@ function showMetrics(m) {
   for (const [label, value, cls] of [["有效回答", m.supported, "good"], ["有效弃答", m.abstained, "skip"], ["无效", m.invalid, "bad"]]) {
     counts.append(el("span", cls, label + " " + value));
   }
-  totals.append(el("h2", "", "全部 " + m.claims + " 条结论"), counts, el("div", "hint", "仅回放输入轨迹，未运行模型"));
-  panel.append(totals);
+  totals.append(el("h2", "", "共 " + m.claims + " 条结论"), counts,
+    el("div", "hint", "全程合规且最终有据作答才计为完成。仅回放输入轨迹，未运行模型。"));
   const percent = new Intl.NumberFormat("zh-CN", {style: "percent", maximumFractionDigits: 1});
   const cards = [
-    ["确定回答覆盖率", m.coverage, m.answered, m.claims, "确定回答 / 全部结论", "#3e78b9"],
-    ["回答证据有效率", m.precision, m.supported, m.answered, "有效回答 / 确定回答", "#008779"],
+    ["任务覆盖率", tasks.coverage, tasks.solved, tasks.total, "完成任务 / 全部任务", "#008779"],
+    ["结论覆盖率", m.coverage, m.answered, m.claims, "确定回答 / 全部结论", "#3e78b9"],
+    ["回答证据有效率", m.precision, m.supported, m.answered, "有效回答 / 确定回答", "#3e78b9"],
     ["有效回答占比", m.safe_yield, m.supported, m.claims, "有效回答 / 全部结论", "#7261b1"],
   ];
   for (const [title, rate, hits, base, formula, color] of cards) {
@@ -286,6 +304,7 @@ function showMetrics(m) {
     card.append(el("div", "", title), value, track);
     panel.append(card);
   }
+  panel.append(totals);
   panel.hidden = false;
 }
 
@@ -315,8 +334,9 @@ function overview(c) {
   const title = el("div", "row apart");
   const outcomes = el("div", "row");
   const skips = c.events.filter(abstains).length;
-  if (skips) outcomes.append(el("span", "badge skip", skips + " 次有效弃答"));
-  outcomes.append(el("span", c.ok ? "badge" : "badge fail", c.ok ? "验收通过" : "验收拒绝"));
+  const status = outcome(c);
+  if (skips && status !== "skip") outcomes.append(el("span", "badge skip", skips + " 次有效弃答"));
+  outcomes.append(el("span", "badge " + status, labels[status]));
   title.append(el("h1", "", c.title), outcomes);
   const meta = el("div", "row meta");
   meta.append(el("code", "", c.target), el("span", "", c.events.length + " 个事件"), el("span", "", "证据有效期 " + c.ttl_ms + " ms"));
@@ -456,17 +476,17 @@ function filter(mode, button, preferred) {
   list.replaceChildren();
   const query = byId("search").value.trim().toLowerCase();
   visible = cases.filter(c => {
-    if (mode === "skip" ? !hasSkip(c) : mode != null && c.ok !== mode) return false;
+    if (mode != null && outcome(c) !== mode) return false;
     const fields = [c.title, c.target, c.id, ...c.issues.map(issue => issue.code)];
     return fields.some(value => value.toLowerCase().includes(query));
   });
   for (const [i, c] of visible.entries()) {
     const item = action("", "case", () => select(i));
-    const skip = hasSkip(c);
-    const mark = el("span", !c.ok ? "mark fail" : skip ? "mark skip" : "mark", !c.ok ? "×" : skip ? "–" : "✓");
-    mark.setAttribute("aria-label", c.ok ? "通过" : "拒绝");
+    const status = outcome(c);
+    const mark = el("span", "mark " + status, {fail: "×", skip: "–", pass: "✓"}[status]);
+    mark.setAttribute("aria-label", labels[status]);
     const label = el("span", "", c.title);
-    label.append(el("code", "", c.id + (skip ? " · 含弃答" : "")));
+    label.append(el("code", "", c.id + (status === "skip" ? " · 最终弃答" : hasSkip(c) ? " · 含弃答" : "")));
     item.append(mark, label);
     list.append(item);
   }
@@ -475,13 +495,13 @@ function filter(mode, button, preferred) {
 }
 
 if (metrics) showMetrics(metrics);
-for (const [text, value, cls] of [["个案例", cases.length, ""], ["通过", passed, "pass"], ["拒绝", cases.length - passed, "fail"]]) {
+for (const [text, value, cls] of [["个任务", tasks.total, ""], ["完成", tasks.solved, "pass"], ["弃答", tasks.abstained, "skip"], ["拒绝", tasks.rejected, "fail"]]) {
   const item = el("span", cls);
   item.append(el("b", "", value), text);
   byId("counts").append(item);
 }
-for (const [text, ok] of [["全部", null], ["拒绝", false], ["通过", true], ["含弃答", "skip"]]) {
-  const button = action(text, "", () => filter(ok, button));
+for (const [text, mode] of [["全部", null], ["拒绝", "fail"], ["完成", "pass"], ["弃答", "skip"]]) {
+  const button = action(text, "", () => filter(mode, button));
   byId("filters").append(button);
 }
 byId("prev").addEventListener("click", () => select(selected - 1));

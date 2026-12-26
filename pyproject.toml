@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "traceproof"
-version = "0.2.0"
-description = "Incremental evidence checks and offline evaluation for tool-using agents"
+version = "0.3.0"
+description = "Evidence checks, task-level evaluation and a local approval sandbox for agents"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = []

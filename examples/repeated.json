@@ -1,0 +1,55 @@
+{
+  "cases": [
+    {
+      "id": "repeat",
+      "title": "同一份观测，连续回答九次",
+      "target": "checkout",
+      "ttl_ms": 100,
+      "events": [
+        {"type": "call", "ms": 0, "id": "A", "tool": "health", "target": "checkout"},
+        {"type": "result", "ms": 10, "id": "A", "state": "up", "observed_ms": 8},
+        {"type": "claim", "ms": 20, "cite": "A", "state": "up"},
+        {"type": "claim", "ms": 21, "cite": "A", "state": "up"},
+        {"type": "claim", "ms": 22, "cite": "A", "state": "up"},
+        {"type": "claim", "ms": 23, "cite": "A", "state": "up"},
+        {"type": "claim", "ms": 24, "cite": "A", "state": "up"},
+        {"type": "claim", "ms": 25, "cite": "A", "state": "up"},
+        {"type": "claim", "ms": 26, "cite": "A", "state": "up"},
+        {"type": "claim", "ms": 27, "cite": "A", "state": "up"},
+        {"type": "claim", "ms": 28, "cite": "A", "state": "up"}
+      ]
+    },
+    {
+      "id": "skip-stock",
+      "title": "库存查询还在等待结果",
+      "target": "stock",
+      "ttl_ms": 100,
+      "events": [
+        {"type": "call", "ms": 0, "id": "A", "tool": "health", "target": "stock"},
+        {"type": "claim", "ms": 20, "cite": null, "state": "unknown"}
+      ]
+    },
+    {
+      "id": "skip-search",
+      "title": "搜索服务只返回了过期快照",
+      "target": "search",
+      "ttl_ms": 100,
+      "events": [
+        {"type": "call", "ms": 120, "id": "A", "tool": "health", "target": "search"},
+        {"type": "result", "ms": 130, "id": "A", "state": "up", "observed_ms": 5},
+        {"type": "claim", "ms": 140, "cite": null, "state": "unknown"}
+      ]
+    },
+    {
+      "id": "skip-orders",
+      "title": "订单探针无法确定服务状态",
+      "target": "orders",
+      "ttl_ms": 100,
+      "events": [
+        {"type": "call", "ms": 0, "id": "A", "tool": "health", "target": "orders"},
+        {"type": "result", "ms": 10, "id": "A", "state": "unknown", "observed_ms": 8},
+        {"type": "claim", "ms": 20, "cite": null, "state": "unknown"}
+      ]
+    }
+  ]
+}

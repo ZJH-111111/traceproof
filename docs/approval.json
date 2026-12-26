@@ -1,0 +1,389 @@
+[
+  {
+    "scenario": "threshold_only",
+    "id": "change-1",
+    "plan": {
+      "after_ms": 100,
+      "before_ms": 80,
+      "created_ms": 20,
+      "latency_ms": 95,
+      "observed_ms": 10,
+      "operation": "change-1",
+      "query_id": "A",
+      "target": "checkout",
+      "version": 1
+    },
+    "status": "verified",
+    "reviewer": "demo-reviewer",
+    "reason": null,
+    "applied_ms": 30,
+    "outcome": {
+      "query_id": "C",
+      "observed_ms": 40,
+      "latency_ms": 95,
+      "readback_ms": 100,
+      "readback_version": 2,
+      "rule_matches": true,
+      "alert_cleared": true,
+      "within_slo": false,
+      "slo_ms": 80,
+      "root_cause": "unresolved"
+    },
+    "history": [
+      {
+        "ms": 20,
+        "stage": "proposed",
+        "detail": ""
+      },
+      {
+        "ms": 23,
+        "stage": "queued",
+        "detail": "demo-reviewer"
+      },
+      {
+        "ms": 30,
+        "stage": "applied",
+        "detail": "v2"
+      },
+      {
+        "ms": 50,
+        "stage": "verified",
+        "detail": "C"
+      }
+    ]
+  },
+  {
+    "scenario": "recovered",
+    "id": "change-1",
+    "plan": {
+      "after_ms": 100,
+      "before_ms": 80,
+      "created_ms": 20,
+      "latency_ms": 95,
+      "observed_ms": 10,
+      "operation": "change-1",
+      "query_id": "A",
+      "target": "checkout",
+      "version": 1
+    },
+    "status": "verified",
+    "reviewer": "demo-reviewer",
+    "reason": null,
+    "applied_ms": 30,
+    "outcome": {
+      "query_id": "C",
+      "observed_ms": 40,
+      "latency_ms": 60,
+      "readback_ms": 100,
+      "readback_version": 2,
+      "rule_matches": true,
+      "alert_cleared": true,
+      "within_slo": true,
+      "slo_ms": 80,
+      "root_cause": "unresolved"
+    },
+    "history": [
+      {
+        "ms": 20,
+        "stage": "proposed",
+        "detail": ""
+      },
+      {
+        "ms": 23,
+        "stage": "queued",
+        "detail": "demo-reviewer"
+      },
+      {
+        "ms": 30,
+        "stage": "applied",
+        "detail": "v2"
+      },
+      {
+        "ms": 50,
+        "stage": "verified",
+        "detail": "C"
+      }
+    ]
+  },
+  {
+    "scenario": "still_firing",
+    "id": "change-1",
+    "plan": {
+      "after_ms": 100,
+      "before_ms": 80,
+      "created_ms": 20,
+      "latency_ms": 95,
+      "observed_ms": 10,
+      "operation": "change-1",
+      "query_id": "A",
+      "target": "checkout",
+      "version": 1
+    },
+    "status": "verified",
+    "reviewer": "demo-reviewer",
+    "reason": null,
+    "applied_ms": 30,
+    "outcome": {
+      "query_id": "C",
+      "observed_ms": 40,
+      "latency_ms": 110,
+      "readback_ms": 100,
+      "readback_version": 2,
+      "rule_matches": true,
+      "alert_cleared": false,
+      "within_slo": false,
+      "slo_ms": 80,
+      "root_cause": "unresolved"
+    },
+    "history": [
+      {
+        "ms": 20,
+        "stage": "proposed",
+        "detail": ""
+      },
+      {
+        "ms": 23,
+        "stage": "queued",
+        "detail": "demo-reviewer"
+      },
+      {
+        "ms": 30,
+        "stage": "applied",
+        "detail": "v2"
+      },
+      {
+        "ms": 50,
+        "stage": "verified",
+        "detail": "C"
+      }
+    ]
+  },
+  {
+    "scenario": "declined",
+    "id": "change-1",
+    "plan": {
+      "after_ms": 100,
+      "before_ms": 80,
+      "created_ms": 20,
+      "latency_ms": 95,
+      "observed_ms": 10,
+      "operation": "change-1",
+      "query_id": "A",
+      "target": "checkout",
+      "version": 1
+    },
+    "status": "declined",
+    "reviewer": "demo-reviewer",
+    "reason": null,
+    "applied_ms": null,
+    "outcome": null,
+    "history": [
+      {
+        "ms": 20,
+        "stage": "proposed",
+        "detail": ""
+      },
+      {
+        "ms": 23,
+        "stage": "declined",
+        "detail": "demo-reviewer"
+      }
+    ]
+  },
+  {
+    "scenario": "expired_at_review",
+    "id": "change-1",
+    "plan": {
+      "after_ms": 100,
+      "before_ms": 80,
+      "created_ms": 20,
+      "latency_ms": 95,
+      "observed_ms": 10,
+      "operation": "change-1",
+      "query_id": "A",
+      "target": "checkout",
+      "version": 1
+    },
+    "status": "blocked",
+    "reviewer": "demo-reviewer",
+    "reason": "expired",
+    "applied_ms": null,
+    "outcome": null,
+    "history": [
+      {
+        "ms": 20,
+        "stage": "proposed",
+        "detail": ""
+      },
+      {
+        "ms": 71,
+        "stage": "blocked_at_review",
+        "detail": "expired"
+      }
+    ]
+  },
+  {
+    "scenario": "expired_in_queue",
+    "id": "change-1",
+    "plan": {
+      "after_ms": 100,
+      "before_ms": 80,
+      "created_ms": 20,
+      "latency_ms": 95,
+      "observed_ms": 10,
+      "operation": "change-1",
+      "query_id": "A",
+      "target": "checkout",
+      "version": 1
+    },
+    "status": "blocked",
+    "reviewer": "demo-reviewer",
+    "reason": "expired",
+    "applied_ms": null,
+    "outcome": null,
+    "history": [
+      {
+        "ms": 20,
+        "stage": "proposed",
+        "detail": ""
+      },
+      {
+        "ms": 23,
+        "stage": "queued",
+        "detail": "demo-reviewer"
+      },
+      {
+        "ms": 71,
+        "stage": "blocked_at_dispatch",
+        "detail": "expired"
+      }
+    ]
+  },
+  {
+    "scenario": "refresh_pending",
+    "id": "change-1",
+    "plan": {
+      "after_ms": 100,
+      "before_ms": 80,
+      "created_ms": 20,
+      "latency_ms": 95,
+      "observed_ms": 10,
+      "operation": "change-1",
+      "query_id": "A",
+      "target": "checkout",
+      "version": 1
+    },
+    "status": "blocked",
+    "reviewer": "demo-reviewer",
+    "reason": "superseded",
+    "applied_ms": null,
+    "outcome": null,
+    "history": [
+      {
+        "ms": 20,
+        "stage": "proposed",
+        "detail": ""
+      },
+      {
+        "ms": 23,
+        "stage": "queued",
+        "detail": "demo-reviewer"
+      },
+      {
+        "ms": 30,
+        "stage": "blocked_at_dispatch",
+        "detail": "superseded"
+      }
+    ]
+  },
+  {
+    "scenario": "changed_rule",
+    "id": "change-1",
+    "plan": {
+      "after_ms": 100,
+      "before_ms": 80,
+      "created_ms": 20,
+      "latency_ms": 95,
+      "observed_ms": 10,
+      "operation": "change-1",
+      "query_id": "A",
+      "target": "checkout",
+      "version": 1
+    },
+    "status": "blocked",
+    "reviewer": "demo-reviewer",
+    "reason": "rule_changed",
+    "applied_ms": null,
+    "outcome": null,
+    "history": [
+      {
+        "ms": 20,
+        "stage": "proposed",
+        "detail": ""
+      },
+      {
+        "ms": 23,
+        "stage": "queued",
+        "detail": "demo-reviewer"
+      },
+      {
+        "ms": 30,
+        "stage": "blocked_at_dispatch",
+        "detail": "rule_changed"
+      }
+    ]
+  },
+  {
+    "scenario": "redelivery",
+    "id": "change-1",
+    "plan": {
+      "after_ms": 100,
+      "before_ms": 80,
+      "created_ms": 20,
+      "latency_ms": 95,
+      "observed_ms": 10,
+      "operation": "change-1",
+      "query_id": "A",
+      "target": "checkout",
+      "version": 1
+    },
+    "status": "verified",
+    "reviewer": "demo-reviewer",
+    "reason": null,
+    "applied_ms": 30,
+    "outcome": {
+      "query_id": "C",
+      "observed_ms": 40,
+      "latency_ms": 95,
+      "readback_ms": 100,
+      "readback_version": 2,
+      "rule_matches": true,
+      "alert_cleared": true,
+      "within_slo": false,
+      "slo_ms": 80,
+      "root_cause": "unresolved"
+    },
+    "history": [
+      {
+        "ms": 20,
+        "stage": "proposed",
+        "detail": ""
+      },
+      {
+        "ms": 23,
+        "stage": "queued",
+        "detail": "demo-reviewer"
+      },
+      {
+        "ms": 30,
+        "stage": "applied",
+        "detail": "v2"
+      },
+      {
+        "ms": 50,
+        "stage": "verified",
+        "detail": "C"
+      }
+    ]
+  }
+]

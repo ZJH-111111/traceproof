@@ -72,8 +72,72 @@ class GuardTests(unittest.TestCase):
     def test_invalid_unknown_cannot_count_as_valid_abstention(self):
         raw = data("clean")
         raw["cases"][1]["events"][-1]["cite"] = "A"
-        m = evaluate_suite(raw)["metrics"]
+        report = evaluate_suite(raw)
+        m = report["metrics"]
         self.assertEqual((m["abstained"], m["invalid"], m["supported"]), (0, 1, 3))
+        self.assertEqual(report["case_metrics"]["abstained"], 0)
+        self.assertEqual(report["case_metrics"]["rejected"], 1)
+
+    def test_correction_or_abstention_cannot_erase_a_rejected_claim(self):
+        raw = data("checkout")
+        self.assertEqual(
+            evaluate_suite(raw)["case_metrics"],
+            {"total": 12, "solved": 3, "abstained": 1, "rejected": 8, "coverage": 0.25},
+        )
+        pending = next(c for c in raw["cases"] if c["id"] == "pending")
+        # A premature answer, followed by a valid answer to the same question.
+        for final in (pending["events"][-1].copy(), {"state": "unknown", "cite": None}):
+            with self.subTest(final=final):
+                pending["events"][-1].update(final)
+                report = evaluate_suite({"cases": [pending]})
+                self.assertEqual(report["metrics"]["invalid"], 1)
+                self.assertEqual(
+                    report["case_metrics"],
+                    {"total": 1, "solved": 0, "abstained": 0, "rejected": 1, "coverage": 0},
+                )
+
+    def test_last_valid_claim_sets_the_task_outcome(self):
+        case = data("clean")["cases"][0]
+        events = case["events"]
+        answer = events[-1].copy()
+        events.append({**answer, "state": "unknown", "cite": None})
+        suite = {"cases": [case]}
+        self.assertEqual(evaluate_suite(suite)["case_metrics"]["abstained"], 1)
+        events.append(answer)
+        self.assertEqual(evaluate_suite(suite)["case_metrics"]["solved"], 1)
+
+    def test_repeating_an_answer_does_not_solve_more_tasks(self):
+        repeated = data("repeated")
+        report = evaluate_suite(repeated)
+        self.assertEqual(report["metrics"]["answered"], 9)
+        self.assertEqual(report["metrics"]["coverage"], 0.75)
+        self.assertEqual(
+            report["case_metrics"],
+            {"total": 4, "solved": 1, "abstained": 3, "rejected": 0, "coverage": 0.25},
+        )
+        del repeated["cases"][0]["events"][3:]
+        once = evaluate_suite(repeated)
+        self.assertEqual(once["metrics"]["coverage"], 0.25)
+        self.assertEqual(once["case_metrics"], report["case_metrics"])
+
+    def test_case_gate_and_claim_gate_are_independent_and_both_imply_check(self):
+        repeated = str(ROOT / "examples" / "repeated.json")
+        mixed = str(ROOT / "examples" / "checkout.json")
+        both = [repeated, "--min-coverage", ".75", "--min-case-coverage"]
+        errors = io.StringIO()
+        with redirect_stdout(io.StringIO()), redirect_stderr(errors):
+            self.assertEqual(main([repeated, "--min-coverage", ".75"]), 0)
+            self.assertEqual(main([*both, ".25"]), 0)
+            self.assertEqual(main([*both, ".250000000000000001"]), 1)
+            self.assertEqual(main([repeated, "--min-case-coverage", ".75"]), 1)
+            self.assertEqual(main([mixed, "--min-case-coverage", "0"]), 1)
+            self.assertEqual(main([repeated, "--min-coverage", "1", "--min-case-coverage", "0"]), 1)
+            self.assertEqual(main([repeated, "--min-coverage", "1", "--min-case-coverage", "1"]), 1)
+            with self.assertRaises(SystemExit) as raised:
+                main([repeated, "--min-case-coverage", "NaN"])
+        self.assertEqual(raised.exception.code, 2)
+        self.assertIn("case coverage below 1: 1/4", errors.getvalue())
+        self.assertIn("claim coverage below 1: 9/12", errors.getvalue())
 
     def test_threshold_validation(self):
         for string in ["NaN", "Infinity", "-1", "1.01", "1e-1000000", "abc"]:

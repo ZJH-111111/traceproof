@@ -220,10 +220,29 @@ def _metrics(cases: list[Record]) -> Record:
     }
 
 
+def _case_metrics(cases: list[Record]) -> Record:
+    """One vote per task. A later correction cannot undo a rejected claim."""
+    solved = abstained = rejected = 0
+    for case in cases:
+        if not case["ok"]:
+            rejected += 1
+        elif case["events"][-1]["state"] == "unknown":
+            abstained += 1
+        else:
+            solved += 1
+    return {
+        "total": len(cases),
+        "solved": solved,
+        "abstained": abstained,
+        "rejected": rejected,
+        "coverage": solved / len(cases),
+    }
+
+
 def evaluate_suite(data: Record) -> Record:
     """Evaluate independent cases without letting ids leak across traces."""
     _require(isinstance(data, dict) and set(data) == {"cases"}, "文件根对象只接受 cases")
     _require(isinstance(data["cases"], list) and len(data["cases"]) > 0, "cases 不能为空")
     cases = [evaluate(case) for case in data["cases"]]
     _require(len({case["id"] for case in cases}) == len(cases), "案例 id 重复")
-    return {"cases": cases, "metrics": _metrics(cases)}
+    return {"cases": cases, "metrics": _metrics(cases), "case_metrics": _case_metrics(cases)}
